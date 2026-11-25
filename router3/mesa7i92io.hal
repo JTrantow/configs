@@ -60,7 +60,7 @@ net laser-enable        => [HMOT](CARD0).pwmgen.01.enable
 # IO Pin 005 (P2-16): StepGen #4, pin Step (Output)
 
 # IO Pin 006 (P2-04): StepGen #1, pin Step (Output)
-# IO Pin 007 (P2-17): gpio.007 machine-is-on/water-pump
+# IO Pin 007 (P2-17): gpio.007 machine-is-on
 # IO Pin 008 (P2-05): StepGen #1, pin Direction (Output)
 # IO Pin 009 (P2-06): StepGen #2, pin Step (Output)
 # IO Pin 010 (P2-07): StepGen #2, pin Direction (Output)
@@ -74,7 +74,6 @@ net laser-enable        => [HMOT](CARD0).pwmgen.01.enable
 setp [HMOT](CARD0).gpio.000.is_output true
 setp [HMOT](CARD0).gpio.007.is_output true
 
-#net water-pump         =>  [HMOT](CARD0).gpio.007.out
 net machine-is-on         =>  [HMOT](CARD0).gpio.007.out
 
 net G540-fault-raw     <=  [HMOT](CARD0).gpio.003.in => debounce.0.2.in
@@ -153,12 +152,10 @@ net air-compressor       <=  [HMOT](CARD0).gpio.022.out
 net dust-collector       =>  [HMOT](CARD0).gpio.020.out
 # gpio.018 pwmgen.01.Out0 laser pwm output
 
-
 net VFD-fault            <=  [HMOT](CARD0).gpio.023.in # Short phone wire. True for open connection which is a fault.
 #stepgen.05.dir          =>  [HMOT](CARD0).gpio.021.out
 #stepgen.05.step         =>  [HMOT](CARD0).gpio.019.out
 net max-home-y-raw       <=  [HMOT](CARD0).gpio.017.in => debounce.0.0.in
-
 
 net air-compressor      <= iocontrol.0.coolant-flood
 net dust-collector      <= iocontrol.0.coolant-mist
