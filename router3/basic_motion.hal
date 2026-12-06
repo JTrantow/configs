@@ -10,9 +10,9 @@ loadrt hostmot2
 # Using double G540 firmware. 7i92_G540d.bin.
 #   2 encoders for arc voltage and initial ohmic contact.
 #   2 pwmgens P2 (pwmgen.00), P1 (pwmgen.01) used for laser PWM.
-#   6 stepgens. 4 for xyyz, 1 gets assigned to G540 charge pump, 1 for rotary axis.
+#   4 stepgens. 4 for xyyz, Optional 1 gets assigned to G540 charge pump, 1 for rotary axis.
 #
-loadrt hm2_eth board_ip="10.10.10.10" config="num_encoders=2 num_pwmgens=2 num_stepgens=6" 
+loadrt hm2_eth board_ip="10.10.10.10" config="num_encoders=2 num_pwmgens=2 num_stepgens=4" 
 setp   [HMOT](CARD0).watchdog.timeout_ns 5000000
 loadrt pid names=pid.x,pid.y,pid.y2,pid.z
 

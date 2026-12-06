@@ -30,24 +30,13 @@ setp debounce.0.delay 25
 setp    [HMOT](CARD0).pwmgen.pwm_frequency 1000
 
 #
-# pwm generator 00 is used for spindle speed modulation.
+# pwm generator 00 is used for spindle speed modulation?????????? Use serial communications!!!
 # TODO: G540 PWM IS NOT WORKING??? No signal on P2-14.
 #
 setp [HMOT](CARD0).pwmgen.00.scale         10000
 setp [HMOT](CARD0).pwmgen.00.output-type     1
 setp [HMOT](CARD0).pwmgen.00.offset-mode false
 #setp [HMOT](CARD0).pwmgen.00.invert_output true
-
-#
-# pwm generator 01 is used for laser power modulation.
-#
-setp [HMOT](CARD0).pwmgen.01.scale         1.0
-setp [HMOT](CARD0).pwmgen.01.output-type     1
-setp [HMOT](CARD0).pwmgen.01.offset-mode false
-#setp [HMOT](CARD0).pwmgen.01.invert_output true
-
-net laser-power         => [HMOT](CARD0).pwmgen.01.value 
-net laser-enable        => [HMOT](CARD0).pwmgen.01.enable
 
 #
 # Mesa 7i92T P2 Connector to G540.
@@ -60,7 +49,7 @@ net laser-enable        => [HMOT](CARD0).pwmgen.01.enable
 # IO Pin 005 (P2-16): StepGen #4, pin Step (Output)
 
 # IO Pin 006 (P2-04): StepGen #1, pin Step (Output)
-# IO Pin 007 (P2-17): gpio.007 machine-is-on
+# IO Pin 007 (P2-17): gpio.007 machine-is-on/water-pump
 # IO Pin 008 (P2-05): StepGen #1, pin Direction (Output)
 # IO Pin 009 (P2-06): StepGen #2, pin Step (Output)
 # IO Pin 010 (P2-07): StepGen #2, pin Direction (Output)
@@ -74,6 +63,7 @@ net laser-enable        => [HMOT](CARD0).pwmgen.01.enable
 setp [HMOT](CARD0).gpio.000.is_output true
 setp [HMOT](CARD0).gpio.007.is_output true
 
+#net water-pump         =>  [HMOT](CARD0).gpio.007.out
 net machine-is-on         =>  [HMOT](CARD0).gpio.007.out
 
 net G540-fault-raw     <=  [HMOT](CARD0).gpio.003.in => debounce.0.2.in
@@ -90,7 +80,9 @@ net max-home-y2        <=  debounce.0.1.out
 # Mesa 7i92T P1 Connector to 7i75 configured as a G540.
 # STEP#5 Step, Direction, PWMGen#1.Out0, and Encoder#1.pinA are assigned by firmware the rest are available.
 #
-# P1 is subdivided into 6 Eight pin connectors. Keep related signals together. (7i75 IO numbers are off by 17.)
+# P1 is subdivided into 6 Eight pin connectors. 
+# There is an offset of 17 for the 7i75 gpio pin numbers on P1.
+# Try to keep related signals together and recognize that mesa firmware puts encoder, pwmgen, and stepgen.5 on specific pins.  
 # I arranged these values to correspond to looking at the 7i75 board documentation.
 #
 # GND                                GND
@@ -103,60 +95,67 @@ net max-home-y2        <=  debounce.0.1.out
 # NC                                 IO16 gpio.033 
 
 # GND                                GND
-# IO15 gpio.032 plasma-arc-ok        IO14 gpio.031 
+# IO15 gpio.032 plasma-arc-ok        IO14 gpio.031 laser-enable
 # GND                                GND
-# IO13 gpio.030 encoder.01.A         IO12 gpio.029 
+# IO13 gpio.030 encoder.01.A         IO12 gpio.029 air-compressor
 # GND                                GND
-# IO11 gpio.028 torch-breakaway      IO10 gpio.027 probe-in
+# IO11 gpio.028 torch-breakaway      IO10 gpio.027 dust-collector 
 # GND                                GND
-# IO9  gpio.026 plasma-on            IO8  gpio.025 length-in
+# IO9  gpio.026 plasma-on            IO8  gpio.025 machine-is-on (water-pump)
 
 # GND                                GND
-# IO7  gpio.024 laser-enable         IO6  gpio.023 VFD-fault
+# IO7  gpio.024 probe-in             IO6  gpio.023 VFD-fault
 # GND                                GND
-# IO5  gpio.022 air-compressor       IO4  gpio.021 StepGen.5.Direction
+# IO5  gpio.022 length-in            IO4  gpio.021 
 # GND                                GND
-# IO3  gpio.020 dust-collector       IO2  gpio.019 StepGen.5.Step
+# IO3  gpio.020                      IO2  gpio.019 
 # GND                                GND
 # IO1  gpio.018 pwmgen.01.Out0       IO0  gpio.017 max-home-y-raw
 
-setp [HMOT](CARD0).gpio.020.is_output true
-setp [HMOT](CARD0).gpio.022.is_output true
-setp [HMOT](CARD0).gpio.024.is_output true
-setp [HMOT](CARD0).gpio.026.is_output true
 #
+# Plasma 8 pin connectors. (Notice one of the encoders is available on the G540 input)
+# Only define these signals in plasma.hal for plasma configuration.
+#
+#net plasma-arc-ok        <=  [HMOT](CARD0).gpio.032.in 
+#encoder.01.A             <=  [HMOT](CARD0).gpio.030.in 
+#net torch-breakaway      <=  [HMOT](CARD0).gpio.028.in 
+#net plasma-on            =>  [HMOT](CARD0).gpio.026.out
+
+#
+# VFD, stepgen.5, Y limit 8 pin connector.
+#
+net VFD-fault            <=  [HMOT](CARD0).gpio.031.in     # True for closed connection which indicates a fault.
+#                        =>  [HMOT](CARD0).gpio.029.out
+#                        =>  [HMOT](CARD0).gpio.027.out
+net max-home-y-raw       <=  [HMOT](CARD0).gpio.025.in => debounce.0.0.in
+
+#
+# Probe and tool length 8 pin connector.
+#
+net probe-in             <=  [HMOT](CARD0).gpio.024.in # Spiral corded.
+net length-in            <=  [HMOT](CARD0).gpio.022.in # Long phone wire. 
+# gpio.020 is available.
+# gpio.018 pwmgen.01.Out0 laser pwm output Only define for laser config.
+
+#
+# Relay box 8 pin connector.
+# Four relays are used to control power to outlets for air compressor, dust collector, laser power supply, and water pump.
 # Relay board uses reverse logic. Pull low when you want to turn it on.
 #
-setp [HMOT](CARD0).gpio.020.invert_output true
-setp [HMOT](CARD0).gpio.022.invert_output true
-setp [HMOT](CARD0).gpio.024.invert_output true
-setp [HMOT](CARD0).gpio.026.invert_output true
+setp [HMOT](CARD0).gpio.023.is_output true
+setp [HMOT](CARD0).gpio.021.is_output true
+setp [HMOT](CARD0).gpio.019.is_output true
+setp [HMOT](CARD0).gpio.017.is_output true
 
-#
-# Reserve pins for stepgen.05 and encoder.01.A and 
-#
+setp [HMOT](CARD0).gpio.023.invert_output true
+setp [HMOT](CARD0).gpio.021.invert_output true
+setp [HMOT](CARD0).gpio.019.invert_output true
+setp [HMOT](CARD0).gpio.017.invert_output true
 
-net plasma-arc-ok        <=  [HMOT](CARD0).gpio.032.in 
-#encoder.01.A            <=  [HMOT](CARD0).gpio.030.in 
-net torch-breakaway      <=  [HMOT](CARD0).gpio.028.in 
-net plasma-on            =>  [HMOT](CARD0).gpio.026.out
-
-net probe-in             <=  [HMOT](CARD0).gpio.027.in # Spiral corded.
-net length-in            <=  [HMOT](CARD0).gpio.025.in # Long phone wire. 
-
-#
-# Four relays are used to control power to outlets for air compressor, dust collector, laser power supply, and water pump.
-#
-net laser-enable         =>  [HMOT](CARD0).gpio.024.out
-net air-compressor       <=  [HMOT](CARD0).gpio.022.out 
-net dust-collector       =>  [HMOT](CARD0).gpio.020.out
-# gpio.018 pwmgen.01.Out0 laser pwm output
-
-net VFD-fault            <=  [HMOT](CARD0).gpio.023.in # Short phone wire. True for open connection which is a fault.
-#stepgen.05.dir          =>  [HMOT](CARD0).gpio.021.out
-#stepgen.05.step         =>  [HMOT](CARD0).gpio.019.out
-net max-home-y-raw       <=  [HMOT](CARD0).gpio.017.in => debounce.0.0.in
-
-net air-compressor      <= iocontrol.0.coolant-flood
-net dust-collector      <= iocontrol.0.coolant-mist
+net laser-enable                                          =>  [HMOT](CARD0).gpio.023.out
+net air-compressor       <= iocontrol.0.coolant-flood     =>  [HMOT](CARD0).gpio.021.out  
+net dust-collector       <= iocontrol.0.coolant-mist      =>  [HMOT](CARD0).gpio.019.out
+net machine-is-on                                         =>  [HMOT](CARD0).gpio.017.out
 #net water-pump          <= iocontrol.0.lube
+
+

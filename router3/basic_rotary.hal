@@ -12,7 +12,8 @@ loadrt hostmot2
 #   2 pwmgens P2 (pwmgen.00), P1 (pwmgen.01) used for laser PWM.
 #   6 stepgens. 4 for xyyz, 1 gets assigned to G540 charge pump, 1 for rotary axis.
 #
-loadrt hm2_eth board_ip="10.10.10.10" config="num_encoders=2 num_pwmgens=2 num_stepgens=6" 
+loadrt hm2_eth board_ip="10.10.10.10" config="num_encoders=2 num_pwmgens=2 num_stepgens=4" 
+
 setp   [HMOT](CARD0).watchdog.timeout_ns 5000000
 loadrt pid names=pid.x,pid.a,pid.b,pid.z
 
@@ -126,7 +127,7 @@ net G540-fault   => joint.1.amp-fault-in
 net max-home-y     =>  joint.1.home-sw-in joint.1.pos-lim-sw-in
 
 #*******************
-#  Tandem AXIS Y2 JOINT 2
+#  A axis uses stepgen.03 and joint2. Use G540 Y???
 #*******************
 
 setp   pid.b.Pgain     [GENERIC_JOINT]P
