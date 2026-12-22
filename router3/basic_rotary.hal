@@ -1,7 +1,8 @@
 #
 # basic_motion.hal
 #
-# This file sets up the basic motion of my router machine.
+# This file sets up the basic motion of my router machine with a rotary axis connected to the G540 A motor axis.
+# Disconnect y1 and y2 motor connections and move y axis directly over the rotary stage (using a router3 or laser config) before using this config.
 # 
 loadrt [KINS]KINEMATICS
 loadrt [EMCMOT]EMCMOT servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS num_spindles=1
@@ -10,19 +11,19 @@ loadrt hostmot2
 # Using double G540 firmware. 7i92_G540d.bin.
 #   2 encoders for arc voltage and initial ohmic contact.
 #   2 pwmgens P2 (pwmgen.00), P1 (pwmgen.01) used for laser PWM.
-#   6 stepgens. 4 for xyyz, 1 gets assigned to G540 charge pump, 1 for rotary axis.
+#   4 stepgens. 4 for xyyz.
 #
 loadrt hm2_eth board_ip="10.10.10.10" config="num_encoders=2 num_pwmgens=2 num_stepgens=4" 
 
 setp   [HMOT](CARD0).watchdog.timeout_ns 5000000
-loadrt pid names=pid.x,pid.a,pid.b,pid.z
+loadrt pid names=pid.x,pid.y,pid.z,pid.a
 
 addf [HMOT](CARD0).read       servo-thread
 addf motion-command-handler   servo-thread
 addf motion-controller        servo-thread
 addf pid.x.do-pid-calcs       servo-thread
 addf pid.a.do-pid-calcs       servo-thread
-addf pid.b.do-pid-calcs      servo-thread
+addf pid.y.do-pid-calcs       servo-thread
 addf pid.z.do-pid-calcs       servo-thread
 addf [HMOT](CARD0).write      servo-thread
 setp [HMOT](CARD0).dpll.01.timer-us -50
@@ -81,24 +82,24 @@ net max-home-x     =>  joint.0.home-sw-in joint.0.pos-lim-sw-in
 #  AXIS Y JOINT 1
 #*******************
 
-setp   pid.a.Pgain     [GENERIC_JOINT]P
-setp   pid.a.Igain     0.0
-setp   pid.a.Dgain     0.0
-setp   pid.a.bias      0.0
-setp   pid.a.FF0       0.0
-setp   pid.a.FF1       [GENERIC_JOINT]FF1
-setp   pid.a.FF2       0.0
-setp   pid.a.deadband  [GENERIC_JOINT]DEADBAND
-setp   pid.a.maxoutput [GENERIC_JOINT]MAX_OUTPUT
-setp   pid.a.error-previous-target true
+setp   pid.y.Pgain     [GENERIC_JOINT]P
+setp   pid.y.Igain     0.0
+setp   pid.y.Dgain     0.0
+setp   pid.y.bias      0.0
+setp   pid.y.FF0       0.0
+setp   pid.y.FF1       [GENERIC_JOINT]FF1
+setp   pid.y.FF2       0.0
+setp   pid.y.deadband  [GENERIC_JOINT]DEADBAND
+setp   pid.y.maxoutput [GENERIC_JOINT]MAX_OUTPUT
+setp   pid.y.error-previous-target true
 # This setting is to limit bogus stepgen velocity corrections caused by position feedback sample time jitter.
-setp   pid.a.maxerror 0.012700
+setp   pid.y.maxerror 0.012700
 
-#net y-index-enable  =>  pid.a.index-enable
-net y-enable        =>  pid.a.enable
-net y-pos-cmd       =>  pid.a.command
-net y-pos-fb        =>  pid.a.feedback
-net y-output        <=  pid.a.output
+#net y-index-enable  =>  pid.y.index-enable
+net y-enable        =>  pid.y.enable
+net y-pos-cmd       =>  pid.y.command
+net y-pos-fb        =>  pid.y.feedback
+net y-output        <=  pid.y.output
 
 # Step Gen signals/setup
 
@@ -124,59 +125,10 @@ net G540-fault   => joint.1.amp-fault-in
 
 # ---setup home / limit switch signals---
 
-net max-home-y     =>  joint.1.home-sw-in joint.1.pos-lim-sw-in
+#net max-home-y     =>  joint.1.home-sw-in joint.1.pos-lim-sw-in
 
 #*******************
-#  A axis uses stepgen.03 and joint2. Use G540 Y???
-#*******************
-
-setp   pid.b.Pgain     [GENERIC_JOINT]P
-setp   pid.b.Igain     0.0
-setp   pid.b.Dgain     0.0
-setp   pid.b.bias      0.0
-setp   pid.b.FF0       0.0
-setp   pid.b.FF1       [GENERIC_JOINT]FF1
-setp   pid.b.FF2       0.0
-setp   pid.b.deadband  [GENERIC_JOINT]DEADBAND
-setp   pid.b.maxoutput [GENERIC_JOINT]MAX_OUTPUT
-setp   pid.b.error-previous-target true
-# This setting is to limit bogus stepgen velocity corrections caused by position feedback sample time jitter.
-setp   pid.b.maxerror 0.012700
-
-#net y2-index-enable  =>  pid.b.index-enable
-net y2-enable        =>  pid.b.enable
-net y2-pos-cmd       =>  pid.b.command
-net y2-pos-fb        =>  pid.b.feedback
-net y2-output        <=  pid.b.output
-
-# Step Gen signals/setup for tandem axis
-
-setp   [HMOT](CARD0).stepgen.03.dirsetup        [GENERIC_JOINT]DIRSETUP
-setp   [HMOT](CARD0).stepgen.03.dirhold         [GENERIC_JOINT]DIRHOLD
-setp   [HMOT](CARD0).stepgen.03.steplen         [GENERIC_JOINT]STEPLEN
-setp   [HMOT](CARD0).stepgen.03.stepspace       [GENERIC_JOINT]STEPSPACE
-setp   [HMOT](CARD0).stepgen.03.position-scale  [JOINT_2]STEP_SCALE
-setp   [HMOT](CARD0).stepgen.03.step_type        0
-setp   [HMOT](CARD0).stepgen.03.control-type     1
-setp   [HMOT](CARD0).stepgen.03.maxaccel         [JOINT_2]STEPGEN_MAXACCEL
-setp   [HMOT](CARD0).stepgen.03.maxvel           [JOINT_2]STEPGEN_MAXVEL
-
-# ---closedloop stepper signals---
-
-net y2-pos-cmd    <= joint.2.motor-pos-cmd
-net y2-output     => [HMOT](CARD0).stepgen.03.velocity-cmd
-net y2-pos-fb     <= [HMOT](CARD0).stepgen.03.position-fb
-net y2-pos-fb     => joint.2.motor-pos-fb
-net y2-enable     <= joint.2.amp-enable-out
-net y2-enable     => [HMOT](CARD0).stepgen.03.enable
-net G540-fault    => joint.2.amp-fault-in
-
-# ---setup home / limit switch signals---
-
-net max-home-y2     =>  joint.2.home-sw-in joint.2.pos-lim-sw-in
-
-#*******************
-#  AXIS Z JOINT 3
+#  AXIS Z JOINT 2
 #*******************
 
 setp   pid.z.Pgain     [GENERIC_JOINT]P
@@ -204,34 +156,74 @@ setp   [HMOT](CARD0).stepgen.02.dirsetup        [GENERIC_JOINT]DIRSETUP
 setp   [HMOT](CARD0).stepgen.02.dirhold         [GENERIC_JOINT]DIRHOLD
 setp   [HMOT](CARD0).stepgen.02.steplen         [GENERIC_JOINT]STEPLEN
 setp   [HMOT](CARD0).stepgen.02.stepspace       [GENERIC_JOINT]STEPSPACE
-setp   [HMOT](CARD0).stepgen.02.position-scale  [JOINT_3]STEP_SCALE
+setp   [HMOT](CARD0).stepgen.02.position-scale  [JOINT_2]STEP_SCALE
 setp   [HMOT](CARD0).stepgen.02.step_type        0
 setp   [HMOT](CARD0).stepgen.02.control-type     1
-setp   [HMOT](CARD0).stepgen.02.maxaccel         [JOINT_3]STEPGEN_MAXACCEL
-setp   [HMOT](CARD0).stepgen.02.maxvel           [JOINT_3]STEPGEN_MAXVEL
+setp   [HMOT](CARD0).stepgen.02.maxaccel         [JOINT_2]STEPGEN_MAXACCEL
+setp   [HMOT](CARD0).stepgen.02.maxvel           [JOINT_2]STEPGEN_MAXVEL
 
 # ---closedloop stepper signals---
 
-net z-pos-cmd    <= joint.3.motor-pos-cmd
+net z-pos-cmd    <= joint.2.motor-pos-cmd
 net z-output     => [HMOT](CARD0).stepgen.02.velocity-cmd
 net z-pos-fb     <= [HMOT](CARD0).stepgen.02.position-fb
-net z-pos-fb     => joint.3.motor-pos-fb
-net z-enable     <= joint.3.amp-enable-out
+net z-pos-fb     => joint.2.motor-pos-fb
+net z-enable     <= joint.2.amp-enable-out
 net z-enable     => [HMOT](CARD0).stepgen.02.enable
-net G540-fault   => joint.3.amp-fault-in
+net G540-fault   => joint.2.amp-fault-in
 
 # ---setup home / limit switch signals---
 
-net max-home-z     =>  joint.3.home-sw-in joint.3.pos-lim-sw-in
 
+net max-home-z     =>  joint.2.home-sw-in joint.2.pos-lim-sw-in
 
-#  ---manual tool change signals---
+#*******************
+#  AXIS A JOINT 3
+#*******************
 
-#net tool-change-request    <= iocontrol.0.tool-change
-#net tool-change-confirmed  => iocontrol.0.tool-changed
-#net tool-number            <= iocontrol.0.tool-prep-number
+setp   pid.a.Pgain     [GENERIC_JOINT]P
+setp   pid.a.Igain     0.0
+setp   pid.a.Dgain     0.0
+setp   pid.a.bias      0.0
+setp   pid.a.FF0       0.0
+setp   pid.a.FF1       [GENERIC_JOINT]FF1
+setp   pid.a.FF2       0.0
+setp   pid.a.deadband  [GENERIC_JOINT]DEADBAND
+setp   pid.a.maxoutput [GENERIC_JOINT]MAX_OUTPUT
+setp   pid.a.error-previous-target true
+# This setting is to limit bogus stepgen velocity corrections caused by position feedback sample time jitter.
+setp   pid.a.maxerror 0.012700
 
-#  ---ignore tool prepare requests---
-#net tool-prepare-loopback   iocontrol.0.tool-prepare      =>  iocontrol.0.tool-prepared
+#net a-index-enable  =>  pid.a.index-enable
+net a-enable        =>  pid.a.enable
+net a-pos-cmd       =>  pid.a.command
+net a-pos-fb        =>  pid.a.feedback
+net a-output        <=  pid.a.output
+
+# Step Gen signals/setup
+
+setp   [HMOT](CARD0).stepgen.03.dirsetup        [GENERIC_JOINT]DIRSETUP
+setp   [HMOT](CARD0).stepgen.03.dirhold         [GENERIC_JOINT]DIRHOLD
+setp   [HMOT](CARD0).stepgen.03.steplen         [GENERIC_JOINT]STEPLEN
+setp   [HMOT](CARD0).stepgen.03.stepspace       [GENERIC_JOINT]STEPSPACE
+setp   [HMOT](CARD0).stepgen.03.position-scale  [JOINT_3]STEP_SCALE
+setp   [HMOT](CARD0).stepgen.03.step_type        0
+setp   [HMOT](CARD0).stepgen.03.control-type     1
+setp   [HMOT](CARD0).stepgen.03.maxaccel         [JOINT_3]STEPGEN_MAXACCEL
+setp   [HMOT](CARD0).stepgen.03.maxvel           [JOINT_3]STEPGEN_MAXVEL
+
+# ---closedloop stepper signals---
+
+net a-pos-cmd    <= joint.3.motor-pos-cmd
+net a-output     => [HMOT](CARD0).stepgen.03.velocity-cmd
+net a-pos-fb     <= [HMOT](CARD0).stepgen.03.position-fb
+net a-pos-fb     => joint.3.motor-pos-fb
+net a-enable     <= joint.3.amp-enable-out
+net a-enable     => [HMOT](CARD0).stepgen.03.enable
+net G540-fault   => joint.3.amp-fault-in
+
+# ---setup home / limit switch signals---
+#net max-home-a     =>  joint.3.home-sw-in joint.3.pos-lim-sw-in
+
 
 net estop <= iocontrol.0.user-enable-out => iocontrol.0.emc-enable-in 
